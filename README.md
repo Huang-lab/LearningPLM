@@ -1,6 +1,8 @@
-# PLM Framework — A flexible learning framework for protein sequence optimization using protein language models (PLMs).
+# LearningPLM — A flexible learning framework for protein sequence optimization using protein language models (PLMs).
 
-**PLM Framework** is a Python framework for simulating active learning campaigns in directed protein evolution. It iteratively selects protein variants to "evaluate" from a deep mutational scanning (DMS) dataset, trains a surrogate model on the revealed fitness scores, and uses an acquisition strategy to prioritise the next batch of variants. This loop continues for a configurable number of rounds, enabling systematic benchmarking of different model and strategy combinations across many protein datasets. It also supports n fold cross validation and predictions based on log likehood ratios derived from plm scores. It is an extensible framework that allows you to plug in plm learners and acquisition strategies.
+**LearningPLM** is a Python framework for simulating active learning campaigns in directed protein evolution. It iteratively selects protein variants to "evaluate" from a deep mutational scanning (DMS) dataset, trains a surrogate model on the revealed fitness scores, and uses an acquisition strategy to prioritise the next batch of variants. This loop continues for a configurable number of rounds, enabling systematic benchmarking of different model and strategy combinations across many protein datasets. It also supports n fold cross validation and predictions based on log likehood ratios derived from plm scores. It is an extensible framework that allows you to plug in plm learners and acquisition strategies.
+
+This framework was used in the paper "Learning to Classify Gain- and Loss-of-Function Variants with Protein Language Models" soon to be submitted for publication.
 
 ---
 
@@ -21,14 +23,21 @@
   - [Acquisition strategies](#acquisition-strategies)
   - [Log-likelihood computers](#log-likelihood-computers)
 - [Quickstart example](#quickstart-example)
+  - [N-fold cross-validation mode](#n-fold-cross-validation-mode)
+  - [LLR mode](#llr-mode)
+  - [Querying results](#querying-results)
 - [Running the benchmark script](#running-the-benchmark-script)
 - [Database output](#database-output)
+- [Reproducing analysis output found in paper](#reproducing-analysis-output-found-in-paper)
+  - [Generating analysis data and figures](#generating-analysis-data-and-figures)
+  - [Extracting model predictions and assay scores from database](#extracting-model-predictions-and-assay-scores-from-database)
+- [Recreating ML model outputs used in paper](#recreating-ml-model-outputs-used-in-paper)
 
 ---
 
 ## Overview
 
-The active learning loop implemented by PLM Framework works as follows:
+The active learning loop implemented by LearningPLM works as follows:
 
 1. **Load data** — a DMS dataset is read from a CSV file. Each row is a protein variant with an experimentally measured fitness score.
 2. **Embed sequences** — optionally, each variant is encoded into a fixed-length feature vector using a protein language model (ESM2) or pre-computed embeddings loaded from a file.
@@ -46,7 +55,7 @@ Multiple independent simulations can be run per configuration, and multiple lear
 
 ## Installation
 
-PLM Framework is not packaged on PyPI. Clone the repo and install dependencies into a virtual environment:
+LearningPLM is not packaged on PyPI. Clone the repo and install dependencies into a virtual environment:
 
 ```bash
 git clone <repo-url>
@@ -501,6 +510,8 @@ rf_llr_hxk4_results = repo.get_last_round_scores_by_simulation_by_config_dataset
   "ESM2_LLR_ALL_PRED")
 # ...
 ```
+
+---
 
 ## Recreating ML Model Outputs Used in Paper
 
