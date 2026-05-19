@@ -1327,3 +1327,24 @@ def show_metric_by_domain_plots(show_plot_func, dataset_plot_info):
     plt.subplots_adjust(hspace=0.5, wspace=0.3)
     plt.show()
 
+
+def get_last_round_scores_by_plot_info(dataset_plot_info,
+                                       output_data_file=None):
+    repo = container.query_repository
+    all_data_dfs = []
+    for plot_info in dataset_plot_info:
+        dataset = plot_info['dataset']
+        for plot in plot_info['plots']:
+            config_id = plot['config_id']
+            run_name = plot['run_name']
+            results = repo.get_last_round_scores_by_config_dataset_run(
+                config_id=config_id,
+                dataset_name=dataset,
+                run_name=run_name)
+            if len(results) == 0:
+                continue
+            results['assay_source'] = dataset
+            results['model'] = run_name
+            all_data_dfs.append(results)
+    pd.concat(all_data_dfs, ignore_index=True).to_csv(
+            output_data_file + ".csv", index=False)

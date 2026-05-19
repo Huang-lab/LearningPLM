@@ -196,6 +196,69 @@ gof_dataset_plot_info = [
     }
 ]
 
+gof_dataset_plot_info_5_fold_cv = [
+    {
+        "dataset": "MC4R",
+        "plots": [
+            {
+                "assay_type": "Gs",
+                "compute_class_label_func": None,
+                "label": "GOF/LOF",
+                "config_id": "c3_2",
+                "run_name": "RF_5_FOLD_CV",
+                "standardize_scores": False
+            },
+        ]
+    },
+    {
+        "dataset": "HXK4",
+        "plots": [
+            {
+                "assay_type": None,
+                "compute_class_label_func": compute_class_label_by_activity_threshold_func,
+                "label": "GOF/LOF",
+                "config_id": "c3_2",
+                "run_name": "RF_5_FOLD_CV",
+                "standardize_scores": False
+            },
+        ]
+    },
+    {
+        "dataset": "PTEN",
+        "plots": [
+            {
+                "assay_type": None,
+                "compute_class_label_func": None,
+                "label": "GOF/LOF",
+                "config_id": "c3_2",
+                "run_name": "RF_5_FOLD_CV",
+                "standardize_scores": False
+            }
+        ]
+    },
+    {
+        "dataset": "SRC",
+        "plots": [
+            {
+                "assay_type": None,
+                "compute_class_label_func": None,
+                "label": "GOF/LOF",
+                "config_id": "c3_2",
+                "run_name": "RF_5_FOLD_CV",
+                "standardize_scores": False
+            }
+        ]
+    }
+]
+
+gof_dataset_plot_info_rf_al_llr_5_fold_cv = gof_dataset_al_llr_plot_info.copy()
+for dataset_plot_info in gof_dataset_plot_info_rf_al_llr_5_fold_cv:
+    dataset = dataset_plot_info["dataset"]
+    rf_5_fold_cv_plot_info = next(entry for entry 
+                                  in gof_dataset_plot_info_5_fold_cv
+                                  if entry["dataset"] == dataset)
+    dataset_plot_info["plots"].extend(rf_5_fold_cv_plot_info["plots"].copy())
+
 for dpi in gof_dataset_plot_info:
     dpi["plots"].extend(additional_plots_info)
 

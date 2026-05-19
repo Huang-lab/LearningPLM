@@ -4,15 +4,18 @@ import matplotlib.patches as mpatches
 import numpy as np
 import os
 
-OUT_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR  = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(os.path.dirname(OUT_DIR), 'output', 'data')
 
 # ── Load data ─────────────────────────────────────────────────────────────────
-rounds_df     = pd.read_csv(os.path.join(OUT_DIR, "auc_by_label_method_by_round.csv"))
-domain_df     = pd.read_csv(os.path.join(OUT_DIR, "auc_by_domain.csv"))
-landscape_df  = pd.read_csv(os.path.join(OUT_DIR, "protein_landscape_data.csv"))
-domains_df    = pd.read_csv(os.path.join(OUT_DIR, "protein_landscape_domains.csv"))
-domains_df    = domains_df.drop_duplicates(subset=["name", "assay_source"])
-auc_data_df   = pd.read_csv(os.path.join(OUT_DIR, "auc_data.csv")).drop_duplicates(subset=["assay_source", "model"])
+rounds_df         = pd.read_csv(os.path.join(DATA_DIR, "auc_by_label_method_by_round.csv"))
+domain_df         = pd.read_csv(os.path.join(DATA_DIR, "auc_by_domain.csv"))
+landscape_df      = pd.read_csv(os.path.join(DATA_DIR, "protein_landscape_data.csv"))
+domains_df        = pd.read_csv(os.path.join(DATA_DIR, "protein_landscape_domains.csv"))
+domains_df        = domains_df.drop_duplicates(subset=["name", "assay_source"])
+auc_data_df       = pd.read_csv(os.path.join(DATA_DIR, "auc_data.csv")).drop_duplicates(subset=["assay_source", "model"])
+variant_scores_df = pd.read_csv(os.path.join(DATA_DIR, "variant_scores.csv"))
+variant_scores_df["position"] = variant_scores_df["variant_id"].str.extract(r"(\d+)").astype(int)
 
 # ── Parse model names from landscape data ─────────────────────────────────────
 _MODEL_MAP = {
@@ -25,36 +28,6 @@ landscape_df["model_short"] = landscape_df["model"].apply(
     lambda s: _MODEL_MAP.get(s.split("/", 1)[1], s.split("/", 1)[1]) if "/" in s else s
 )
 
-# ── Compute protein-level Pearson correlations ─────────────────────────────────
-protein_pearson = {}
-for protein in ["MC4R", "HXK4", "PTEN", "SRC"]:
-    protein_pearson[protein] = {}
-    for m in ["LLR", "RF AL", "RF MC"]:
-        sub = landscape_df[(landscape_df["assay_source"] == protein) &
-                           (landscape_df["model_short"] == m)]
-        protein_pearson[protein][m] = (
-            sub["assay_score"].corr(sub["prediction_score"])
-            if len(sub) >= 3 else np.nan
-        )
-
-# ── Compute domain-level Pearson correlations ──────────────────────────────────
-domain_pearson = {}
-for protein in ["MC4R", "HXK4", "PTEN", "SRC"]:
-    prot_doms = domains_df[domains_df["assay_source"] == protein].sort_values("start")
-    domain_pearson[protein] = {"domains": [], "LLR": [], "RF AL": []}
-    for _, row in prot_doms.iterrows():
-        domain_pearson[protein]["domains"].append(row["name"])
-        for m in ["LLR", "RF AL"]:
-            sub = landscape_df[
-                (landscape_df["assay_source"] == protein) &
-                (landscape_df["model_short"] == m) &
-                (landscape_df["mutation_position"] >= row["start"]) &
-                (landscape_df["mutation_position"] <= row["end"])
-            ]
-            domain_pearson[protein][m].append(
-                sub["assay_score"].corr(sub["prediction_score"])
-                if len(sub) >= 3 else np.nan
-            )
 
 PROTEINS = ["MC4R", "HXK4", "PTEN", "SRC"]
 LABEL_COLORS = {
@@ -261,19 +234,11 @@ with plt.rc_context(PUB_RC):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Figure — Protein-level Pearson correlation by model
+# Figure — Protein-level Pearson correlation by model (per variant)
 # ══════════════════════════════════════════════════════════════════════════════
-_MODEL_DISPLAY_PEARSON = {
-    "LLR":   "LLR",
-    "RF AL": "RF AL",
-    "RF MC": "RF 5 Fold CV",
-}
-_MODEL_COLORS_PUB = {
-    "LLR":   "#D55E00",
-    "RF AL": "#0072B2",
-    "RF MC": "#009E73",
-}
-models_pearson = ["LLR", "RF AL", "RF MC"]
+_VS_MODEL_KEYS    = ["ESM2_LLR_ALL_PRED", "RF_AL_VAL", "RF_5_FOLD_CV"]
+_VS_MODEL_DISPLAY = {"ESM2_LLR_ALL_PRED": "LLR", "RF_AL_VAL": "RF AL", "RF_5_FOLD_CV": "RF 5 Fold CV"}
+_VS_MODEL_COLORS  = {"ESM2_LLR_ALL_PRED": "#D55E00", "RF_AL_VAL": "#0072B2", "RF_5_FOLD_CV": "#009E73"}
 
 n_proteins = len(PROTEINS)
 x          = np.arange(n_proteins)
@@ -281,20 +246,25 @@ bar_width  = 0.22
 offsets    = np.linspace(-1, 1, 3) * bar_width
 
 with plt.rc_context(PUB_RC):
-    fig, ax = plt.subplots(figsize=(3.54, 2.8))   # single-column (89 mm)
+    fig, ax = plt.subplots(figsize=(3.54, 2.8))
 
-    for idx, model in enumerate(models_pearson):
-        vals = [protein_pearson[p][model] for p in PROTEINS]
+    for idx, m_key in enumerate(_VS_MODEL_KEYS):
+        vals = []
+        for p in PROTEINS:
+            sub = variant_scores_df[(variant_scores_df["assay_source"] == p) &
+                                    (variant_scores_df["model"] == m_key)]
+            vals.append(sub["assay_score"].corr(sub["prediction_score"])
+                        if len(sub) >= 3 else np.nan)
         ax.bar(x + offsets[idx], vals, bar_width,
-               label=_MODEL_DISPLAY_PEARSON[model],
-               color=_MODEL_COLORS_PUB[model],
+               label=_VS_MODEL_DISPLAY[m_key],
+               color=_VS_MODEL_COLORS[m_key],
                edgecolor="none")
 
     ax.set_xticks(x)
     ax.set_xticklabels(PROTEINS, fontweight="bold")
     ax.set_ylabel("Pearson correlation (r)")
-    ax.set_ylim(0, 1.0)
-    ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ax.set_ylim(0, 0.65)
+    ax.set_yticks([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
     ax.legend(title="Model", loc="upper center",
               bbox_to_anchor=(0.5, -0.08), ncol=3,
               borderpad=0.4, labelspacing=0.25, columnspacing=0.8,
@@ -309,27 +279,51 @@ with plt.rc_context(PUB_RC):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Figure — Domain-level Pearson correlation (LLR vs RF AL)
+# Figure — Domain-level Pearson correlation (per variant, all 3 models)
 # ══════════════════════════════════════════════════════════════════════════════
+_DOM_MODEL_KEYS    = ["ESM2_LLR_ALL_PRED", "RF_AL_VAL", "RF_5_FOLD_CV"]
+_DOM_MODEL_DISPLAY = {"ESM2_LLR_ALL_PRED": "LLR", "RF_AL_VAL": "RF AL", "RF_5_FOLD_CV": "RF 5 Fold CV"}
+_DOM_MODEL_COLORS  = {"ESM2_LLR_ALL_PRED": "#D55E00", "RF_AL_VAL": "#0072B2", "RF_5_FOLD_CV": "#009E73"}
+_DOM_MODEL_MARKERS = {"ESM2_LLR_ALL_PRED": "o", "RF_AL_VAL": "s", "RF_5_FOLD_CV": "^"}
+
 with plt.rc_context(PUB_RC):
     fig, axes = plt.subplots(1, 4, figsize=(7.2, 2.8), sharey=True)
 
-    for ax, protein, panel in zip(axes, PROTEINS, "abcd"):
-        dp      = domain_pearson[protein]
-        domains = dp["domains"]
-        xd      = np.arange(len(domains))
+    for ax, protein, panel in zip(axes, PROTEINS, "ABCD"):
+        pdom = domains_df[domains_df["assay_source"] == protein].sort_values("start")
+        domain_names = []
+        r_by_model   = {m: [] for m in _DOM_MODEL_KEYS}
 
-        ax.plot(xd, dp["LLR"],   marker="o", color="#D55E00",
-                linewidth=1.25, markersize=4, label="LLR", clip_on=False)
-        ax.plot(xd, dp["RF AL"], marker="s", color="#0072B2",
-                linewidth=1.25, markersize=4, label="RF AL", clip_on=False)
+        for _, row in pdom.iterrows():
+            r_vals = {}
+            for m_key in _DOM_MODEL_KEYS:
+                sub = variant_scores_df[
+                    (variant_scores_df["assay_source"] == protein) &
+                    (variant_scores_df["model"] == m_key) &
+                    (variant_scores_df["position"] >= row["start"]) &
+                    (variant_scores_df["position"] <= row["end"])
+                ]
+                r_vals[m_key] = (sub["assay_score"].corr(sub["prediction_score"])
+                                 if len(sub) >= 3 else np.nan)
+            if any(not np.isnan(v) for v in r_vals.values()):
+                domain_names.append(row["name"])
+                for m_key in _DOM_MODEL_KEYS:
+                    r_by_model[m_key].append(r_vals[m_key])
+
+        xd = np.arange(len(domain_names))
+        for m_key in _DOM_MODEL_KEYS:
+            ax.plot(xd, r_by_model[m_key],
+                    marker=_DOM_MODEL_MARKERS[m_key],
+                    color=_DOM_MODEL_COLORS[m_key],
+                    linewidth=1.25, markersize=4,
+                    label=_DOM_MODEL_DISPLAY[m_key], clip_on=False)
+
         ax.axhline(0, color="#888888", linestyle=":", linewidth=0.75)
-
         ax.set_title(f"{panel}  {protein}", loc="left", pad=4, fontsize=8)
         ax.set_xticks(xd)
-        ax.set_xticklabels(domains, rotation=70, ha="right", fontsize=6)
-        ax.set_ylim(-0.8, 1.05)
-        ax.set_yticks([-0.5, 0, 0.5, 1.0])
+        ax.set_xticklabels(domain_names, rotation=70, ha="right", fontsize=6)
+        ax.set_ylim(-0.5, 0.7)
+        ax.set_yticks([-0.25, 0, 0.25, 0.5])
         ax.yaxis.grid(True, linestyle="--", alpha=0.35, linewidth=0.5, zorder=0)
         ax.set_axisbelow(True)
 
